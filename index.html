@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Guía Austral</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#23282d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Guía Austral">
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#0b5660;color:#fff;font:17px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:20px}form{width:min(400px,100%);text-align:center}img{width:112px;height:112px;border-radius:26px}h1{display:inline-block;background:#0a6b4f;border:3px solid #fff;border-radius:9px;padding:8px 16px;font-size:25px;margin:18px 0 14px}p{margin:0 0 14px}label{display:block;font-weight:700;margin-bottom:6px;text-align:left}input,button{width:100%;min-height:52px;border-radius:12px;font:inherit;padding:8px 14px;border:3px solid #14181b}input{background:#fff;color:#14181b;margin-bottom:12px}button{background:#ffc52e;color:#14181b;font-weight:800}#m{margin-top:14px;min-height:1.5em;font-weight:700}[hidden]{display:none}</style></head>
+<body><form id="f"><img src="icon-192.png" alt=""><br><h1>Guía Austral</h1><div id="c" hidden><p>Se pide una sola vez en cada teléfono.</p><label for="k">Clave</label><input id="k" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"><button>Abrir</button></div><p id="m" role="status">Abriendo…</p></form>
+<script>
+{
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__ev=e});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const $=i=>document.getElementById(i),A='guia-austral-llave',msg=t=>$('m').textContent=t;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z]+/).filter(Boolean).join('-');
+const leer=()=>{try{return localStorage.getItem(A)}catch(e){}},guardar=v=>{try{v?localStorage.setItem(A,v):localStorage.removeItem(A)}catch(e){}};
+const datos=(async()=>{const r=await fetch('datos.bin');if(!r.ok)throw Error('red');return new Uint8Array(await r.arrayBuffer())})();
+datos.catch(()=>{});
+const derivar=async(f,sal)=>new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:sal,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(f),'PBKDF2',false,['deriveBits']),256));
+async function abrir(raw){
+  let d;try{d=await datos}catch(e){throw Error('red')}
+  const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const h=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},k,d.slice(28)));
+  guardar(btoa(String.fromCharCode(...raw)));
+  document.open();document.write(h);document.close();
+}
+const pedir=t=>{$('c').hidden=false;msg(t||'')},red='No hay conexión. La primera vez hace falta señal.';
+async function con(f){msg('Abriendo…');try{const d=await datos;await abrir(await derivar(norm(f),d.slice(0,16)))}catch(e){let r=0;try{await datos}catch(x){r=1}pedir(r?red:'La clave no es correcta.')}}
+$('f').onsubmit=e=>{e.preventDefault();$('k').value.trim()&&con($('k').value)};
+(async()=>{
+  const h=decodeURIComponent(location.hash.slice(1));if(h)history.replaceState(null,'',location.pathname);
+  if(h)return con(h);
+  const g=leer();if(!g)return pedir();
+  try{await abrir(Uint8Array.from(atob(g),c=>c.charCodeAt(0)))}catch(e){if(e.message==='red')return pedir(red);guardar();pedir('Hay que volver a poner la clave.')}
+})();
+}
+</script></body></html>
