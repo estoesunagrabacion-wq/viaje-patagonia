@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Prueba</title><p id="r">empieza</p><script>
+const r=document.getElementById('r'),d=t=>{r.textContent+=' | '+t},u=location.hash.slice(1),s=[...crypto.getRandomValues(new Uint8Array(20))].map(x=>x.toString(16).padStart(2,'0')).join(''),U=u+'/viaje/'+s+'/g.json';
+const e=new EventSource(U);let n=0;
+const f=async x=>{d(x.type+' '+x.data);if(!n++){const p=await fetch(U+'?print=silent',{method:'PATCH',body:'{"abcd1":"hola"}',keepalive:true}).catch(z=>z);d('patch '+(p.status||p))}else if(n===2){const g=await(await fetch(U)).text();d('lee '+g);const b=await fetch(U,{method:'DELETE'});d('borra '+b.status);e.close();d('FIN')}};
+e.addEventListener('put',f);e.addEventListener('patch',f);e.onerror=()=>d('error '+e.readyState);
+</script>
